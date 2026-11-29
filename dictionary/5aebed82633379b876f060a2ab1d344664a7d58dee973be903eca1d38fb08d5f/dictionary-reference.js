@@ -84,8 +84,23 @@
       const reading = entry[2].find(([text]) => text === item.reading);
       return pairEvidence(entry,form,reading);
     }
+    // Learn uses a conservative priority filter to choose its word list. A
+    // popup can also report the exact newspaper band for a lower-ranked pair.
+    function usagePriority(item,usuallyKana) {
+      const raw = sourceEntry(item);
+      if (!raw) return null;
+      const reading = raw[2].find(([value]) => value === item.reading);
+      if (!reading) return null;
+      const form = allowedForms(raw,reading).find(([value]) => value === item.word);
+      const readingTags = reading[4] || [];
+      const tags = form ? (form[2] || []).filter(tag => readingTags.includes(tag))
+        : item.word === item.reading && (usuallyKana || !allowedForms(raw,reading).length) ? readingTags : [];
+      const band = frequencyBand(tags);
+      return {general:tags.some(tag => /^(ichi1|gai1|spec[12])$/.test(tag)),
+        newspaper:tags.includes('news1'),band:band === unranked ? null : band};
+    }
     const commonWordPriority = item => readingEvidence(item)?.priority || null;
-    return {words,byIdentity,byPair,resolve,isCommonSpelling,commonWordPriority,readingEvidence,labels:source.labels || {},source:source.source};
+    return {words,byIdentity,byPair,resolve,isCommonSpelling,commonWordPriority,readingEvidence,usagePriority,labels:source.labels || {},source:source.source};
   }
   // Evidence is an exact surface + reading span, including conjugated forms.
   // A structural match is not a claim of human linguistic review.

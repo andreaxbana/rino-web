@@ -1,8 +1,8 @@
 {
-  "build_id": "k1-7f81ecd7d4116079",
-  "source_sha256": "7f81ecd7d41160790107ecc4d9adb854524664a9b646b05b316d48d37ebf9b0f",
-  "fragment_sha256": "84c1fe1e3808c81733f49d207133e170786dae7cd42d0ce871c40fa527c9dc90",
-  "standalone_sha256": "be06e550ceff7231f2ee25c87f255666c2b5f237005e3cd3f251adb9b11248fb",
+  "build_id": "k1-3dd434a38371d49a",
+  "source_sha256": "3dd434a38371d49a88b124361b449176cee7e89824359644a159f3a718e0d508",
+  "fragment_sha256": "51a9839c22632e8f6fa1894d9395ac7a36b4d58e972b459ebc7b820ef0206690",
+  "standalone_sha256": "15c04b132dbe8d23a4dfdad5cfbb38954a4302d057a57f118789a54de20a3b85",
   "recognition": {
     "entry": "./recognition/offline-recognizer.mjs",
     "id": "kotoba-offline-trained-ensemble",
@@ -18,13 +18,13 @@
     "bytes": 26056696
   },
   "dictionary": {
-    "assetsSha256": "0104f8a75ca34d1ca5baa38ac1dbd9f0b02754d4d522a96b75dbed1e5cae6e7e",
+    "assetsSha256": "cfa2990b4ab8f6004285ddd4a0f8a0d503fd2ac843f8bf8cd797fd9540c99bf1",
     "sourceSha256": "3846524394e7b149f88f1cf09d9d6b10aa0b0e05267cd180bfb5eea31873952b",
     "entries": 218920,
     "coreEntries": 26143,
-    "workerPath": "dictionary/81a3e42f8753104c31946e218b71263bff923720a6a02c86323b4c43898758f5/dictionary-worker.js",
+    "workerPath": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/dictionary-worker.js",
     "reference": {
-      "path": "dictionary/81a3e42f8753104c31946e218b71263bff923720a6a02c86323b4c43898758f5/reference.json.gz",
+      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/reference.json.gz",
       "bytes": 9402307,
       "sha256": "50baa00c1dd80172cf37c67bee951133fa9e3420d5f024b1e13f45e3b8e24fa4"
     },
@@ -292,8 +292,8 @@
   },
   "offline": {
     "workerPath": "rino-offline-sw.js",
-    "workerSha256": "56a5d59f5facf8ee3cc9eb00e1bb8b2566a282327c544ce790402779688a9669",
-    "workerBytes": 120197,
-    "shellSha256": "be06e550ceff7231f2ee25c87f255666c2b5f237005e3cd3f251adb9b11248fb"
+    "workerSha256": "503876f15d60ced2afc6066c8d7e4a3c3ae66af61fc270e0a4a96b40b96c58e1",
+    "workerBytes": 120198,
+    "shellSha256": "15c04b132dbe8d23a4dfdad5cfbb38954a4302d057a57f118789a54de20a3b85"
   }
 }
