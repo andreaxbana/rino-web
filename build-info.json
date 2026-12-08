@@ -1,8 +1,8 @@
 {
-  "build_id": "k1-f3ceb2493075872e",
-  "source_sha256": "f3ceb2493075872eb89a9ab1c5210b573ae66958ec453142993f5da44cfa1737",
-  "fragment_sha256": "7d14680c143bb4a28b0a4e989979d540e56936f02d37a145b271d2f4e3aa764d",
-  "standalone_sha256": "f5ad80f9971ba69b304efe3cb88632b2e7e8b4396c897ba2888161a12fc8f1f5",
+  "build_id": "k1-820e318b67d4f195",
+  "source_sha256": "820e318b67d4f195d960daee24c787d629620407a10e8331eba3b936f6dfc693",
+  "fragment_sha256": "82d470b526fe1a477f8036e224ef4154b5e9ee157e01cd4343e5c4297c3b931a",
+  "standalone_sha256": "2bd8cc3aa52df3ca72631f49f1bbc05bca6d81f3c0b831a2e61e84eb2f267f81",
   "recognition": {
     "entry": "./recognition/offline-recognizer.mjs",
     "id": "kotoba-offline-trained-ensemble",
@@ -18,13 +18,13 @@
     "bytes": 26056696
   },
   "dictionary": {
-    "assetsSha256": "cfa2990b4ab8f6004285ddd4a0f8a0d503fd2ac843f8bf8cd797fd9540c99bf1",
+    "assetsSha256": "2b7f5e9127be9a0b965935babd1bc3c3b88a71af557793ca983b1b6ff19a3d33",
     "sourceSha256": "3846524394e7b149f88f1cf09d9d6b10aa0b0e05267cd180bfb5eea31873952b",
     "entries": 218920,
-    "coreEntries": 26143,
-    "workerPath": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/dictionary-worker.js",
+    "coreEntries": 26144,
+    "workerPath": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/dictionary-worker.js",
     "reference": {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/reference.json.gz",
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/reference.json.gz",
       "bytes": 9402307,
       "sha256": "50baa00c1dd80172cf37c67bee951133fa9e3420d5f024b1e13f45e3b8e24fa4"
     },
@@ -292,8 +292,8 @@
   },
   "offline": {
     "workerPath": "rino-offline-sw.js",
-    "workerSha256": "a96ae9f61d1063bddd8c7bf8ccdd55106fd8cc6d7c4a90473194b50c6c2383e7",
+    "workerSha256": "46b3012da7f7be4bf1f1db9f1b4aa69ce075a690936429ffa3853ea76aca28b8",
     "workerBytes": 120198,
-    "shellSha256": "f5ad80f9971ba69b304efe3cb88632b2e7e8b4396c897ba2888161a12fc8f1f5"
+    "shellSha256": "2bd8cc3aa52df3ca72631f49f1bbc05bca6d81f3c0b831a2e61e84eb2f267f81"
   }
 }

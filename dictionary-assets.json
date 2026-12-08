@@ -11,27 +11,27 @@
   "entries": 218920,
   "files": [
     {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/reference.json.gz",
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/reference.json.gz",
       "bytes": 9402307,
       "sha256": "50baa00c1dd80172cf37c67bee951133fa9e3420d5f024b1e13f45e3b8e24fa4"
     },
     {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/dictionary-worker.js",
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/dictionary-worker.js",
       "bytes": 5148,
       "sha256": "f1b669854b7509c7945f032d727cf25bcd7c58cc8911c2501174c42d11890617"
     },
     {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/dictionary-reference.js",
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/dictionary-reference.js",
       "bytes": 12495,
       "sha256": "4197ea3e30c5347de20b8373429ef56c9d5ecf792d7d74bb7f0bb78b95d5d24d"
     },
     {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/dictionary.js",
-      "bytes": 100582,
-      "sha256": "69e4ecc8ef0bd1d1733900f3acb3b067c9a94871843f0d9735ad9b730807bb99"
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/dictionary.js",
+      "bytes": 108181,
+      "sha256": "b155337b4d399de83a5a4cca25b02b35a919e0e4a3d64385d8b9da95dcb87776"
     },
     {
-      "path": "dictionary/5aebed82633379b876f060a2ab1d344664a7d58dee973be903eca1d38fb08d5f/word-forms.js",
+      "path": "dictionary/231783cc05c67b11c1b5c4603024a0eaa4bb06df736dd21ea71e066bc8bd7cbe/word-forms.js",
       "bytes": 39701,
       "sha256": "6604451648f753c8a9a7bf77beb2a149b1f36b4b27e6c7de414e40201f0a617b"
     },

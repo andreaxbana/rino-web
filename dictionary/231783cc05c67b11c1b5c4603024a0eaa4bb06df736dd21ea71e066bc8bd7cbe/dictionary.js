@@ -350,6 +350,28 @@
       if(unique)return pair?.reference_key===unique.reference_key?pair:index.words.get(index.identities.get(unique.reference_key)) || unique;
       return !jmdict_id&&!ref.length&&pair&&key(pair.reading)===key(reading)?pair:null;
     }
+    // A conjugated surface reading can differ from the headword reading.
+    // Infer a missing reading only when this spelling has a single reading.
+    function exampleDefinitions({word,reading,meaning_en}) {
+      if(!word)return [];
+      if(!reading){
+        const character=Array.from(word).find(han);
+        const candidates=index.byCharacter.get(character) || [];
+        const readings=new Set();
+        for(const item of candidates){
+          if(![item.word,...item.alternate_forms || []].includes(word))continue;
+          for(const value of [item.reading,...item.alternate_readings || []])readings.add(key(value));
+          if(readings.size>1)return [];
+        }
+        [reading]=readings;
+        if(!reading)return [];
+      }
+      const entry=helpEntry({word,reading,meaning_en});
+      if(!entry || entry.context_only)return [];
+      if(!entry.senses?.length)return entry.meaning_en ? [entry.meaning_en] : [];
+      return entry.senses.filter(sense=>!sense.forms?.length || sense.forms.includes(word))
+        .slice(0,3).map(sense=>sense.glosses.slice(0,3).join(', '));
+    }
     function commonWordChoiceGroups(words) {
       const seen = new Set(), shared = new Set(), members = new Set();
       for (const word of words) {
@@ -392,13 +414,14 @@
       const entries = [...usageReferenceForms.get(word) || []].filter(entry => !reading || entry.reading === reading);
       const readings = new Set(entries.map(entry=>entry.reading));
       if (!reading && readings.size === 1) reading = entries[0].reading;
-      const meanings = new Set();
+      const meanings = new Set(), ids = new Set();
       for (const entry of entries) for (const sense of entry.senses) {
         if (number && !sense.id.endsWith(':s'+number)) continue;
         if (word !== entry.reading && sense.forms.length && !sense.forms.includes(word)) continue;
         if (sense.glosses[0]) meanings.add(sense.glosses[0]);
+        ids.add(sense.id);
       }
-      return {word,reading,relation,detail:meanings.size === 1 ? [...meanings][0] : ''};
+      return {word,reading,relation,senseId:ids.size===1 ? [...ids][0] : undefined,detail:meanings.size === 1 ? [...meanings][0] : ''};
     }
     function usageFrequency(item,entry,sense) {
       const spellingTags = entry?.spelling_notes?.find(form => form.word === item.word)?.tags || [];
@@ -502,6 +525,59 @@
       const sentence = example.example_ja;
       return sentence.slice(0,start).split(delimiters).pop()+surface+sentence.slice(end).split(delimiters,1)[0];
     }
+    // Contrast a compound with a real word that shares its spelling.
+    // A character's English keyword does not make it a Japanese noun.
+    const standaloneNouns = new Map();
+    function standaloneComparison(item,sense) {
+      if (!sense || !/^\p{sc=Han}{2,}$/u.test(item.word) || !index.reference) return;
+      const terms = glosses => new Set(glosses.flatMap(g =>
+        g.replace(/\([^()]*\)/g,'').toLowerCase().match(/[a-z]{3,}/g) || []
+      ).filter(w => !/^(?:the|and|for|with|from|one|someone|something|person|other|that|which|into|having|being)$/.test(w)));
+      const meanings = terms(sense.glosses);
+      const candidates = [];
+      for (const word of new Set(item.word)) {
+        if (!standaloneNouns.has(word)) {
+          const choices = [];
+          for (const target of index.byCharacter.get(word) || []) {
+            if (target.word !== word || !target.reference_key || index.words.get(target.id)?.word !== word) continue;
+            const entry = index.reference.byIdentity.get(target.reference_key);
+            if (!entry || entry.word !== word || entry.reading !== target.reading || entry.reading_notes.length ||
+                entry.spelling_notes.some(s=>s.word===word) || !index.reference.commonWordPriority(entry)?.general) continue;
+            const noun = entry.senses[0];
+            if (!noun?.pos.includes('n') || noun.pos.some(p=>/^(?:n-)?(?:pref|suf|ctr)$/.test(p)) ||
+                noun.forms.length && !noun.forms.includes(word) || noun.misc.length || noun.dialects.length || noun.fields.length) continue;
+            const sample = wordExamples(target).find(({senseId,occurrence:o,example_ja:ja,example_en:en,example_ruby:parts}) =>
+              senseId === noun.id && o.surface === word && o.reading === entry.reading && o.form === 'dictionary form' &&
+              parts?.length && en?.trim() && ja.slice(o.start,o.end) === word &&
+              /(?:^|[はがをにでへともやの、。「『\s])$/u.test(ja.slice(0,o.start)) &&
+              /^(?:[はがをにでへともやの、。！？」』\s]|です|だ|から|まで|$)/u.test(ja.slice(o.end)));
+            if (sample) choices.push({target,noun,sample,terms:terms(noun.glosses)});
+          }
+          standaloneNouns.set(word,choices);
+        }
+        const choices = standaloneNouns.get(word);
+        const matches = choices.filter(c=>[...c.terms].some(t=>meanings.has(t)));
+        if (matches.length === 1) candidates.push({...matches[0],overlap:true});
+        else if (choices.length === 1) candidates.push(choices[0]);
+      }
+      const choice = candidates.find(c=>c.overlap) || candidates[0];
+      if (!choice) return;
+      const {target,noun,sample} = choice;
+      return {word:target.word,reading:target.reading,dictionaryId:target.id,
+        detail:'The whole word '+item.word+' means “'+sense.glosses[0]+'” here. In the sentence below, '+target.word+' stands on its own and means “'+noun.glosses[0]+'”.',
+        example:wordExample(sample,target,true)};
+    }
+
+    // Treat regional spellings of the same gloss as one translation.
+    function displayGloss(sense,limit) {
+      const seen=new Set();
+      return sense.glosses.filter(gloss=>{
+        const canonical=gloss.replace(/\bcentre(s?)\b/gi,'center$1').replace(/\bcolour(s?)\b/gi,'color$1');
+        if (seen.has(canonical)) return false;
+        seen.add(canonical);
+        return true;
+      }).slice(0,limit).join(', ');
+    }
     function usageNotes(item,entry,senses,sense,examples,guidance,learner,courseUsage,wordChoices) {
       const {word,reading} = item;
       const formKey = word+'\0'+reading+'\0';
@@ -520,10 +596,13 @@
       function addAlternative(alt) {
         if (!alt?.word || alt.word === word && (!alt.reading || alt.reading === reading)) return;
         const id = alt.word+'\0'+(alt.reading || '');
-        if (!alternatives.has(id)) alternatives.set(id,{word:alt.word,reading:alt.reading || '',relation:alt.relation,detail:alt.detail || ''});
+        if (!alternatives.has(id)) alternatives.set(id,{...alt,reading:alt.reading || '',detail:alt.detail || ''});
       }
       for (const alt of editorial?.alternatives || []) addAlternative(alt);
       for (const alt of concept?.alternatives || []) addAlternative(alt);
+      const translated = sense && reference.usageComparisons?.[formKey+sense.id];
+      for (const alt of translated || []) addAlternative({...alt,relation:'translation'});
+      if (translated?.length) provenance.add('comparison');
       const textual = (text,source) => {
         if (typeof text !== 'string' || !text.trim()) return;
         how.add(text.trim());
@@ -598,7 +677,7 @@
         const existing = alternatives.get(key);
         alternatives.set(key,existing ? {...spelling,detail:existing.detail || spelling.detail} : spelling);
       }
-      const comparisonGroups = (choicesByWord.get(word+'\0'+entry?.reference_key) || []).map(group=>({
+      const comparisonGroups = wordGroups(word,entry).map(group=>({
         words:group.members.map(member=>{
           const [form,identity]=member.split('\0');
           return {word:form,reading:identity.slice(identity.indexOf(':')+1),dictionaryId:index.idsBySpelling.get(form+'\0'+identity)};
@@ -610,14 +689,24 @@
       // JMdict distinguishes Japanese coinages based on English from ordinary loans.
       const coinage = sense?.loans?.find(([term,language,,wasei]) => term && language === 'eng' && wasei === 'y' && key(term) !== key(sense.glosses[0]));
       const englishCoinage = coinage && 'The English wording “'+coinage[0]+'” is the basis of a Japanese coinage. An English rendering of this use is “'+sense.glosses[0]+'”.';
-      const linkedAlternatives = [...alternatives.values()].map(alt => {
+      const compared = new Set(comparisonGroups.flatMap(group=>group.words.map(w=>w.word+'\0'+w.reading)));
+      const linkedAlternatives = [...alternatives.values()].filter(alt=>
+        !alt.senseId || !compared.has(alt.word+'\0'+alt.reading)
+      ).map(alt => {
         if (!alt.reading) return alt;
         const matches = index.reference?.byPair.get(globalThis.RinoDictionaryReference.pair(alt.word,alt.reading)) || [];
-        const identities = [...new Set(matches.filter(match => match.reading === alt.reading).map(match => match.reference_key))];
+        const identities = [...new Set(matches.filter(match => match.reading === alt.reading && (!alt.senseId || match.senses.some(s=>s.id===alt.senseId))).map(match => match.reference_key))];
         const id = identities.length === 1 && index.idsBySpelling.get(alt.word+'\0'+identities[0]);
+        if (id && alt.senseId) {
+          const target = index.words.get(id);
+          const sample = wordExamples(target).find(s=>s.senseId===alt.senseId && s.occurrence.surface===alt.word && s.example_ruby?.length);
+          if (sample) return {...alt,dictionaryId:id,example:wordExample(sample,target,true)};
+        }
         return id ? {...alt,dictionaryId:id} : alt;
       });
-      return {multipleSenses:senses.length > 1,scope:senses.length > 1 && sense ? sense.glosses.slice(0,2).join(', ') : '',
+      const standalone = !comparisonGroups.length && !linkedAlternatives.some(a=>a.relation!=='spelling') && !guidance?.compare
+        ? standaloneComparison(item,sense) : undefined;
+      return {standalone,multipleSenses:senses.length > 1,scope:senses.length > 1 && sense ? displayGloss(sense,2) : '',
         frequency:usageFrequency(item,entry,sense),how:[...how],alternatives:linkedAlternatives,
         phrases,comparisonGroups,comparisons:guidance?.compare && !how.has(guidance.compare) && !wordChoices.includes(guidance.compare) ? [guidance.compare] : [],
         provenance:[...provenance],italianExample,sourceNotice:concept ? reference.usageConceptNotice || '' : '',
@@ -625,9 +714,28 @@
         italianContrast:editorial?.italianContrast,englishContrast:editorial?.englishContrast || englishCoinage};
     }
 
+    function wordGroups(word,entry) {
+      const member=word+'\0'+entry?.reference_key;
+      const kana=word===entry?.reading && entry.senses?.some(s=>s.misc.includes('uk'));
+      const canonical=kana && index.reference?.byIdentity.get(entry.reference_key)?.word;
+      const groups=reference.wordContrasts?.[member] || (canonical && reference.wordContrasts?.[canonical+'\0'+entry.reference_key]);
+      return [...groups || [],...choicesByWord.get(member) || []];
+    }
+    // Keep advice for secondary meanings inside the corresponding definition.
+    // It must never be labelled as guidance for the selected course meaning.
+    function senseAdvice(word,reading,senseId) {
+      const key=[word,reading,senseId].join('\0');
+      const note=reference.usageNotes?.[key];
+      const choices=note?.alternatives?.length ? note.alternatives : reference.usageComparisons?.[key];
+      const lines=note?.how ? [note.how] : [];
+      for (const choice of choices || []) {
+        if (choice.detail) lines.push(choice.word+' ('+choice.reading+') — '+choice.detail);
+      }
+      return lines;
+    }
     function wordHelp(item) {
       const {word,reading,level,meaning_en}=item, entry=helpEntry(item);
-      const wordChoices=(choicesByWord.get(word+'\0'+entry?.reference_key) || []).map(group=>group.note);
+      const wordChoices=wordGroups(word,entry).map(group=>group.note);
       const entryGuidance=notes.wordUsage?.[entry?.reference_key];
       const examples=entry?wordExamples(entry):[];
       const senses=entry?.senses?.filter(sense=>!sense.forms?.length||sense.forms.includes(word)) || [];
@@ -672,7 +780,8 @@
       const groups=senses.map(candidate=>{
         const sentences=ordered.filter(sentence=>sentence.senseId===candidate.id);
         return {
-          id:candidate.id,meaning:entryGuidance?.senseLabels?.[candidate.id] || candidate.glosses.slice(0,3).join(', '),
+          id:candidate.id,meaning:entryGuidance?.senseLabels?.[candidate.id] || displayGloss(candidate,3),
+          advice:candidate===sense ? [] : senseAdvice(word,reading,candidate.id),
           matched:sense ? candidate === sense : matched.has(candidate),
           preferred:sentences.some(preferred),examples:sentences.slice(0,3).map(compact),
         };
@@ -709,24 +818,28 @@
       const senses=word.senses?.length?word.senses:[{id:'local:'+word.id,glosses:meanings,pos:word.dictionary_pos || []}];
       const verified=wordExamples(word);
       const label=tag=>reference.labels?.[tag] || tag;
-      const senseMarkup=(sense,i)=>`<li id="rdict-sense-${i+1}" class="rdict-sense"><p class="rdict-sense-label">${esc((sense.pos || []).map(label).join(' · '))}</p>${guidance?.senseLabels?.[sense.id]?`<p class="rdict-learner-gloss">${esc(guidance.senseLabels[sense.id])}</p>`:''}<p class="rdict-gloss">${sense.glosses.map(esc).join('; ')}</p>${[...(sense.misc || []),...(sense.fields || []),...(sense.dialects || [])].length?`<p class="rdict-tags">${[...(sense.misc || []),...(sense.fields || []),...(sense.dialects || [])].map(tag=>`<span>${esc(label(tag))}</span>`).join('')}</p>`:''}${sense.forms?.length?`<p class="rdict-muted">Spelling: <span lang="ja">${sense.forms.map(esc).join(' · ')}</span></p>`:''}${(sense.notes || []).map(note=>`<p class="rdict-muted">${esc(note)}</p>`).join('')}${(sense.related || []).length?`<p class="rdict-crossrefs">Related: ${sense.related.map(link=>action(esc(link),'lookup',link.replace(/・\d+$/,'').split('・')[0],'','rdict-text-link')).join(' ')}</p>`:''}${verified.filter(s=>s.senseId===sense.id).slice(0,3).map(s=>wordExample(s,word)).join('')}</li>`;
+      const senseMarkup=(sense,i)=>`<li id="rdict-sense-${i+1}" class="rdict-sense"><p class="rdict-sense-label">${esc((sense.pos || []).map(label).join(' · '))}</p>${guidance?.senseLabels?.[sense.id]?`<p class="rdict-learner-gloss">${esc(guidance.senseLabels[sense.id])}</p>`:''}<p class="rdict-gloss">${sense.glosses.map(esc).join('; ')}</p>${[...(sense.misc || []),...(sense.fields || []),...(sense.dialects || [])].length?`<p class="rdict-tags">${[...(sense.misc || []),...(sense.fields || []),...(sense.dialects || [])].map(tag=>`<span>${esc(label(tag))}</span>`).join('')}</p>`:''}${sense.forms?.length?`<p class="rdict-muted">Spelling: <span lang="ja">${sense.forms.map(esc).join(' · ')}</span></p>`:''}${(sense.notes || []).map(note=>`<p class="rdict-muted">${esc(note)}</p>`).join('')}${(sense.related || []).length?`<p class="rdict-crossrefs">Related: ${sense.related.map(link=>action(esc(link),'lookup',link.replace(/・\d+$/,'').split('・')[0],'','rdict-text-link')).join(' ')}</p>`:''}${senseAdvice(word.word,word.reading,sense.id).map(line=>`<p class="rdict-note">${bilingual(line)}</p>`).join('')}${verified.filter(s=>s.senseId===sense.id).slice(0,3).map(s=>wordExample(s,word)).join('')}</li>`;
       const extra=senses.slice(6),context=verified.filter(s=>!s.senseId);
       const kanji=[...new Set(Array.from(word.word).filter(c=>index.kanji.has(c)))];
       const spellings=[...new Set(word.alternate_forms || [])].filter(f=>f!==word.word);
-      return `<article class="rdict-word-detail" aria-label="Word definition"><header><div><h3 lang="ja" tabindex="-1" id="rdict-entry-title">${heading}</h3>${heading.includes('<rt>') || word.word === word.reading ? '' : `<p lang="ja" class="rdict-muted">${esc(word.reading)}</p>`}<p class="rdict-muted">${esc(type)}${word.level?' · '+esc(word.level):word.common?' · Common word':''}${word.verb_group?' · '+esc(word.verb_group):''}</p></div>${globalThis.speechSynthesis?action('Listen','speak',word.id,'aria-label="Listen to '+esc(word.word)+'"'):''}</header>${learn?`<div class="rdict-learn">${learn}${lessonButtons(word)}</div>`:''}${conjugations}${spellings.length?`<p class="rdict-variants">Also written <span lang="ja">${spellings.map(esc).join(' · ')}</span></p>`:''}${word.other_readings?.length?`<details><summary>Other readings</summary>${word.other_readings.map(r=>`<p><span lang="ja">${esc(r.reading)}</span>${r.forms.length?` · <span lang="ja">${r.forms.map(esc).join(' / ')}</span>`:''}</p>`).join('')}</details>`:''}${guidance?.definition || learner?.definition?`<p>${bilingual(guidance?.definition || learner.definition)}</p>`:''}${word.context_only?'<p class="rdict-note">This expression comes from a study sentence. Its independent dictionary meaning has not been established.</p>':''}<section class="rdict-definitions"><h4>Dictionary meanings <span class="rdict-muted">${senses.length}</span></h4><ol class="rdict-numbered-senses">${senses.slice(0,6).map(senseMarkup).join('')}</ol>${extra.length?`<details ${extra.some(s=>s.glosses.includes(word._match?.snippet))?'open':''}><summary>More meanings (${extra.length})</summary><ol class="rdict-numbered-senses" start="7">${extra.map((s,i)=>senseMarkup(s,i+6)).join('')}</ol></details>`:''}</section>${guidance?.usage || learner?.usage || word.example_sense_note?`<p class="rdict-note">${bilingual(guidance?.usage || learner?.usage || word.example_sense_note)}</p>`:''}${guidance?.compare?`<p class="rdict-note">${bilingual(guidance.compare)}</p>`:''}${context.length?`<section><h4>Examples in context</h4>${context.slice(0,3).map(s=>wordExample(s,word)).join('')}</section>`:''}${!verified.length?`<p class="rdict-muted">${word.example_ja?'The saved example needs a target-word check before it can be shown here.':'No example sentence is bundled for this word.'}</p>`:''}${table}${kanji.length?`<section class="rdict-word-kanji"><h4>Kanji in this word</h4>${kanji.map(c=>action(`<span lang="ja">${esc(c)}</span> ${esc(characterTitle(index.kanji.get(c)))}`,'select',c)).join('')}</section>`:''}<details class="rdict-sources"><summary>Word sources &amp; notes</summary>${word.jmdict_id?`<p>JMdict entry ${esc(word.jmdict_id)} · <a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank" rel="noopener noreferrer">EDRDG / James Breen</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Sense order, grammatical labels and spelling restrictions are retained from the bundled reference.</p>`:'<p>Bundled RiNO reference and learner explanations.</p>'}<p>Highlighting checks the written form and reading. It does not certify translation or sense accuracy. New RiNO examples await native-speaker review.</p>${word.spelling_notes?.map(n=>`<p><span lang="ja">${esc(n.word)}</span>: ${n.tags.map(label).map(esc).join('; ')}</p>`).join('') || ''}${word.notes?`<p>${bilingual(word.notes)}</p>`:''}</details></article>`;
+      const comparisons = [...new Set(wordGroups(word.word,word).map(group=>group.note))];
+      const choosing = comparisons.length ? `<section class="rdict-note"><h4>Choosing a word</h4>${comparisons.map(note=>`<p>${bilingual(note)}</p>`).join('')}</section>` : '';
+      return `<article class="rdict-word-detail" aria-label="Word definition"><header><div><h3 lang="ja" tabindex="-1" id="rdict-entry-title">${heading}</h3>${heading.includes('<rt>') || word.word === word.reading ? '' : `<p lang="ja" class="rdict-muted">${esc(word.reading)}</p>`}<p class="rdict-muted">${esc(type)}${word.level?' · '+esc(word.level):word.common?' · Common word':''}${word.verb_group?' · '+esc(word.verb_group):''}</p></div>${globalThis.speechSynthesis?action('Listen','speak',word.id,'aria-label="Listen to '+esc(word.word)+'"'):''}</header>${learn?`<div class="rdict-learn">${learn}${lessonButtons(word)}</div>`:''}${conjugations}${spellings.length?`<p class="rdict-variants">Also written <span lang="ja">${spellings.map(esc).join(' · ')}</span></p>`:''}${word.other_readings?.length?`<details><summary>Other readings</summary>${word.other_readings.map(r=>`<p><span lang="ja">${esc(r.reading)}</span>${r.forms.length?` · <span lang="ja">${r.forms.map(esc).join(' / ')}</span>`:''}</p>`).join('')}</details>`:''}${guidance?.definition || learner?.definition?`<p>${bilingual(guidance?.definition || learner.definition)}</p>`:''}${word.context_only?'<p class="rdict-note">This expression comes from a study sentence. Its independent dictionary meaning has not been established.</p>':''}${choosing}<section class="rdict-definitions"><h4>Dictionary meanings <span class="rdict-muted">${senses.length}</span></h4><ol class="rdict-numbered-senses">${senses.slice(0,6).map(senseMarkup).join('')}</ol>${extra.length?`<details ${extra.some(s=>s.glosses.includes(word._match?.snippet))?'open':''}><summary>More meanings (${extra.length})</summary><ol class="rdict-numbered-senses" start="7">${extra.map((s,i)=>senseMarkup(s,i+6)).join('')}</ol></details>`:''}</section>${guidance?.usage || learner?.usage || word.example_sense_note?`<p class="rdict-note">${bilingual(guidance?.usage || learner?.usage || word.example_sense_note)}</p>`:''}${guidance?.compare?`<p class="rdict-note">${bilingual(guidance.compare)}</p>`:''}${context.length?`<section><h4>Examples in context</h4>${context.slice(0,3).map(s=>wordExample(s,word)).join('')}</section>`:''}${!verified.length?`<p class="rdict-muted">${word.example_ja?'The saved example needs a target-word check before it can be shown here.':'No example sentence is bundled for this word.'}</p>`:''}${table}${kanji.length?`<section class="rdict-word-kanji"><h4>Kanji in this word</h4>${kanji.map(c=>action(`<span lang="ja">${esc(c)}</span> ${esc(characterTitle(index.kanji.get(c)))}`,'select',c)).join('')}</section>`:''}<details class="rdict-sources"><summary>Word sources &amp; notes</summary>${word.jmdict_id?`<p>JMdict entry ${esc(word.jmdict_id)} · <a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank" rel="noopener noreferrer">EDRDG / James Breen</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Sense order, grammatical labels and spelling restrictions are retained from the bundled reference.</p>`:'<p>Bundled RiNO reference and learner explanations.</p>'}<p>Highlighting checks the written form and reading. It does not certify translation or sense accuracy. New RiNO examples await native-speaker review.</p>${word.spelling_notes?.map(n=>`<p><span lang="ja">${esc(n.word)}</span>: ${n.tags.map(label).map(esc).join('; ')}</p>`).join('') || ''}${word.notes?`<p>${bilingual(word.notes)}</p>`:''}</details></article>`;
     }
     function wordExample(sentence,word,compact=false){
       const occurrence=sentence.occurrence;let offset=0;
+      const sense=sentence.example_sense || sentence.target_meaning_en ||
+        word.senses?.find(item=>item.id===sentence.senseId)?.glosses.slice(0,3).join(', ') || '';
       const marked=(sentence.example_ruby || []).map(token=>{const start=offset,end=offset+token.text.length;offset=end;if(end<=occurrence.start||start>=occurrence.end)return ruby(token.text,'',[token]);if(token.reading)return `<mark class="rdict-target">${ruby(token.text,'',[token])}</mark>`;const a=Math.max(0,occurrence.start-start),b=Math.min(token.text.length,occurrence.end-start);return esc(token.text.slice(0,a))+`<mark class="rdict-target">${esc(token.text.slice(a,b))}</mark>`+esc(token.text.slice(b));}).join('');
       const form=compact&&occurrence.surface===word.word?'':`<p class="rdict-form-note"><span lang="ja">${esc(occurrence.surface)}</span> · ${esc(occurrence.form)}${!compact&&occurrence.surface!==word.word?` of <span lang="ja">${esc(word.word)}</span>`:''}</p>`;
-      return `<section class="rdict-example"><p lang="ja" class="rdict-sentence">${marked}</p><p>${esc(sentence.example_en)}</p>${form}<small>${esc(sentence.example_source || 'Original RiNO example')}${sentence.example_source_url?` · <a href="${safeUrl(sentence.example_source_url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`:''}${sentence.english_source_url?` · <a href="${safeUrl(sentence.english_source_url)}" target="_blank" rel="noopener noreferrer">Translation source ↗</a>`:''}${sentence.example_license?' · '+esc(sentence.example_license):''}</small></section>`;
+      return `<section class="rdict-example"><p lang="ja" class="rdict-sentence" data-example-sentence data-example-translation="${esc(sentence.example_en)}" data-example-word="${esc(word.word)}" data-example-sense="${esc(sense)}">${marked}</p><p>${esc(sentence.example_en)}</p>${form}<small>${esc(sentence.example_source || 'Original RiNO example')}${sentence.example_source_url?` · <a href="${safeUrl(sentence.example_source_url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`:''}${sentence.english_source_url?` · <a href="${safeUrl(sentence.english_source_url)}" target="_blank" rel="noopener noreferrer">Translation source ↗</a>`:''}${sentence.example_license?' · '+esc(sentence.example_license):''}</small></section>`;
     }
     function exampleSentenceMarkup(sentence,note) {
       const context = note?.contexts?.[sentence.target_word];
       const meaning = context?.meaning || sentence.target_meaning_en;
       const targetId=index.pairs.get(key(sentence.target_word)+'\0'+key(sentence.target_reading));
       const target = sentence.target_word && sentence.target_reading ? `<p class="rdict-example-target">${targetId?action(`<span lang="ja">${ruby(sentence.target_word,sentence.target_reading)}</span>`,'search-word',targetId):`<span lang="ja">${ruby(sentence.target_word,sentence.target_reading)}</span>`}${meaning ? `<span>${esc(meaning)}</span>` : ''}</p>` : '';
-      return `<div class="rdict-example">${context?.sense ? `<p class="rdict-context-sense">${esc(context.sense)}</p>` : ''}${target}${context?.explanation ? `<p class="rdict-context-explanation">${bilingual(context.explanation)}</p>` : ''}<p class="rdict-sentence" lang="ja">${ruby(sentence.example_ja,'',sentence.example_ruby)}</p><p>${esc(sentence.example_en)}</p>${sentence.note_en ? `<p class="rdict-muted">${bilingual(sentence.note_en)}</p>` : ''}<small>${esc(sentence.example_source || sentence.provenance || 'Original RiNO example')}${sentence.example_source_url ? ` · <a href="${safeUrl(sentence.example_source_url)}" target="_blank" rel="noopener noreferrer">Sentence source ↗</a>` : ''}${sentence.english_source_url ? ` · <a href="${safeUrl(sentence.english_source_url)}" target="_blank" rel="noopener noreferrer">Translation source ↗</a>` : ''}${sentence.example_license ? ' · ' + esc(sentence.example_license) : ''}</small></div>`;
+      return `<div class="rdict-example">${context?.sense ? `<p class="rdict-context-sense">${esc(context.sense)}</p>` : ''}${target}${context?.explanation ? `<p class="rdict-context-explanation">${bilingual(context.explanation)}</p>` : ''}<p class="rdict-sentence" lang="ja" data-example-sentence data-example-translation="${esc(sentence.example_en)}" data-example-word="${esc(sentence.target_word)}" data-example-sense="${esc(meaning)}">${ruby(sentence.example_ja,'',sentence.example_ruby)}</p><p>${esc(sentence.example_en)}</p>${sentence.note_en ? `<p class="rdict-muted">${bilingual(sentence.note_en)}</p>` : ''}<small>${esc(sentence.example_source || sentence.provenance || 'Original RiNO example')}${sentence.example_source_url ? ` · <a href="${safeUrl(sentence.example_source_url)}" target="_blank" rel="noopener noreferrer">Sentence source ↗</a>` : ''}${sentence.english_source_url ? ` · <a href="${safeUrl(sentence.english_source_url)}" target="_blank" rel="noopener noreferrer">Translation source ↗</a>` : ''}${sentence.example_license ? ' · ' + esc(sentence.example_license) : ''}</small></div>`;
     }
     function meaningMarkup(k,note,words) {
       const sentences = k.example_sentences || [];
@@ -1036,7 +1149,7 @@
       }
       return result;
     }
-    return {render,mount,beforeRender,handle,navigate,wordHelp,kanjiEntry:character=>index.kanji.get(character),isCommonSpelling:index.reference?.isCommonSpelling,
+    return {render,mount,beforeRender,handle,navigate,wordHelp,exampleDefinitions,kanjiEntry:character=>index.kanji.get(character),isCommonSpelling:index.reference?.isCommonSpelling,
       uniqueWordEntryId,commonWordPriority:index.reference?.commonWordPriority,
       referenceWordsForKanji,kunReadingCandidates,commonWordChoiceGroups,commonWordChoices,navigation:() => ({...state}),hasActiveInput:() => !!activeStroke || !!pending || composing,
       announcement:() => 'Dictionary · all levels' + (state.character ? ' · ' + state.character : ''),
