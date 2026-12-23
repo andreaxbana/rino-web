@@ -1,8 +1,8 @@
 {
-  "build_id": "k1-3ac7a6c22a6f7bf1",
-  "source_sha256": "3ac7a6c22a6f7bf1a55b473194c776aec24090cb9e911e1eb8cf37c6d8ee027f",
-  "fragment_sha256": "c30653921a3af8d7a4d767040f26ec83c2f148320ff4698de3b72050e1fb1530",
-  "standalone_sha256": "530fe5d24c5daf547c83f37ea15a68b80cfb53524978fc4e7cc673acb3ed73a5",
+  "build_id": "k1-2f195aae2e3721ca",
+  "source_sha256": "2f195aae2e3721ca401069c3cf4b992428158ee8c01c82be240b6787cec2c2e8",
+  "fragment_sha256": "1f63a58480ef42215849d408e30a41fcff3c19de13923353699e0c1e3bc1eb1f",
+  "standalone_sha256": "707c955bff1b0897432ae04f4dfaf77ec4700c528102b6fcafd1a1dd622ac8b9",
   "recognition": {
     "entry": "./recognition/offline-recognizer.mjs",
     "id": "kotoba-offline-trained-ensemble",
@@ -292,8 +292,8 @@
   },
   "offline": {
     "workerPath": "rino-offline-sw.js",
-    "workerSha256": "51c537535c7ff45128c86f5e32992e5fbba287a5d657de4418f8b89ea3710c4e",
+    "workerSha256": "3063c058a2534efe00546d2dd87eaa1d281ad3fcfbd26767ef212e651e66faaf",
     "workerBytes": 120198,
-    "shellSha256": "530fe5d24c5daf547c83f37ea15a68b80cfb53524978fc4e7cc673acb3ed73a5"
+    "shellSha256": "707c955bff1b0897432ae04f4dfaf77ec4700c528102b6fcafd1a1dd622ac8b9"
   }
 }
